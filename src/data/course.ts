@@ -12,12 +12,12 @@ export const classicProblems = [
 ]
 
 export const quizScenarios = [
-  { prompt: 'Des photos produit consultées tous les jours par ton site.', answer: 'standard', reason: 'Un accès fréquent et immédiat convient à S3 Standard.' },
+  { prompt: 'Des photos de produits consultées tous les jours sur ton site.', answer: 'standard', reason: 'Un accès fréquent et immédiat convient à S3 Standard.' },
   { prompt: 'Des archives légales à conserver 10 ans, rarement demandées.', answer: 'deep-archive', reason: 'Deep Archive est conçu pour la conservation longue durée au coût minimal.' },
   { prompt: 'Tu ne sais pas à quelle fréquence les fichiers seront lus.', answer: 'intelligent', reason: 'Intelligent-Tiering déplace les objets selon leur usage observé.' },
-  { prompt: 'Une sauvegarde reproductible, rare, au coût minimal dans une seule AZ.', answer: 'one-zone-ia', reason: 'One Zone-IA est économique si les données peuvent être recréées.' },
+  { prompt: 'Une sauvegarde reproductible, rarement consultée et à conserver au moindre coût dans une seule AZ.', answer: 'one-zone-ia', reason: 'One Zone-IA est économique si les données peuvent être recréées.' },
   { prompt: 'Des sauvegardes rarement consultées, à restaurer immédiatement.', answer: 'standard-ia', reason: 'Standard-IA offre un accès immédiat avec un stockage moins cher.' },
-  { prompt: 'Un média d’archive à consulter une fois par trimestre, immédiatement.', answer: 'glacier-instant', reason: 'Glacier Instant Retrieval combine archive et accès immédiat.' },
+  { prompt: 'Une archive multimédia consultée une fois par trimestre et accessible immédiatement.', answer: 'glacier-instant', reason: 'Glacier Instant Retrieval combine archive et accès immédiat.' },
   { prompt: 'Des archives rarement lues, récupérables en quelques heures.', answer: 'glacier-flexible', reason: 'Flexible Retrieval réduit le prix si tu peux attendre la restauration.' },
   { prompt: 'Des fichiers utiles au quotidien et qui ne peuvent pas attendre.', answer: 'standard', reason: 'Standard privilégie l’accès fréquent et la faible latence.' },
 ]

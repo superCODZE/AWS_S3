@@ -9,7 +9,7 @@ export function Header() {
       </Link>
       <nav className="main-nav" aria-label="Navigation principale">
         <NavLink to="/cours">Le cours</NavLink>
-        <NavLink to="/jeux">Les jeux <span className="nav-new">4</span></NavLink>
+        <NavLink to="/jeux">Les jeux <span className="nav-new">3</span></NavLink>
         <NavLink to="/a-propos">À propos</NavLink>
       </nav>
       <span className="header-tag">LE CLOUD, EN JEU</span>

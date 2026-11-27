@@ -1,15 +1,13 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { PixelButton } from '../components/PixelButton'
 import { ShopGame } from '../games/ShopGame'
-import { BucketBuilder } from '../games/BucketBuilder'
 import { StorageClassQuiz } from '../games/StorageClassQuiz'
 import { DurabilityGame } from '../games/DurabilityGame'
 
 const gameInfo = {
   boutique: { title: 'La Boutique S3', subtitle: 'La fréquence d’accès décide où ranger tes objets.', component: <ShopGame /> },
-  'bucket-builder': { title: 'Bucket Builder', subtitle: 'Un bucket, une clé, un objet. À toi de construire.', component: <BucketBuilder /> },
   quiz: { title: 'Quelle classe choisir ?', subtitle: '8 situations concrètes, 7 classes possibles.', component: <StorageClassQuiz /> },
-  durability: { title: 'Durabilité vs Disponibilité', subtitle: 'Les données sont-elles là ? Et accessibles maintenant ?', component: <DurabilityGame /> },
+  durability: { title: 'Durabilité vs Disponibilité', subtitle: 'Protège tes objets avec des copies multi-AZ et choisis leur classe selon leur fréquence d’accès.', component: <DurabilityGame /> },
 }
 
 export function GamePage() {
