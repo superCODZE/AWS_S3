@@ -8,6 +8,7 @@ import { PixelButton } from '../components/PixelButton'
 type Level = 'archive' | 'rare' | 'rapide'
 type Inventory = Record<BoxKind, { level: Level; count: number; idleTurns: number }>
 type CustomerOrder = { kind: BoxKind; color: string }
+type Demotion = { kind: BoxKind; from: Level; to: Level; idleTurns: number }
 
 const initialInventory: Inventory = {
   photo: { level: 'rapide', count: 0, idleTurns: 0 },
@@ -58,7 +59,7 @@ export function ShopGame() {
   const [retrieving, setRetrieving] = useState<{ kind: BoxKind; level: Level } | null>(null)
   const [fastServe, setFastServe] = useState(false)
   const [fastKind, setFastKind] = useState<BoxKind | null>(null)
-  const [demotedKind, setDemotedKind] = useState<BoxKind | null>(null)
+  const [demotions, setDemotions] = useState<Demotion[]>([])
   const [seconds, setSeconds] = useState(waitTime.rapide)
   const [totalWait, setTotalWait] = useState(0)
   const [selected, setSelected] = useState<BoxKind | null>(null)
@@ -94,7 +95,7 @@ export function ShopGame() {
     const currentItem = inventory[kind]
     const wasFast = currentItem.level === 'rapide' && currentItem.count > 0
     const updatedInventory = { ...inventory }
-    let newlyDemoted: BoxKind | null = null
+    const turnDemotions: Demotion[] = []
 
     if (mode === 'auto') {
       storedKinds.forEach((storedKind) => {
@@ -103,8 +104,11 @@ export function ShopGame() {
         const idleTurns = otherItem.idleTurns + 1
         const demotionLimit = INACTIVE_REQUESTS_TO_DEMOTE[otherItem.level]
         if (demotionLimit !== undefined && idleTurns >= demotionLimit) {
-          updatedInventory[storedKind] = { ...otherItem, level: lowerLevel[otherItem.level], idleTurns: 0 }
-          newlyDemoted ??= storedKind
+          const nextLevel = lowerLevel[otherItem.level]
+          const demotion = { kind: storedKind, from: otherItem.level, to: nextLevel, idleTurns }
+          updatedInventory[storedKind] = { ...otherItem, level: nextLevel, idleTurns: 0 }
+          turnDemotions.push(demotion)
+          console.info(`[Boutique S3] ${fileNames[storedKind]}: ${levelLabel[demotion.from]} -> ${levelLabel[demotion.to]} (inactivité : ${idleTurns})`)
         } else {
           updatedInventory[storedKind] = { ...otherItem, idleTurns }
         }
@@ -120,7 +124,7 @@ export function ShopGame() {
     setRetrieving({ kind, level: currentItem.level })
     setFastServe(false)
     setFastKind(null)
-    setDemotedKind(null)
+    setDemotions([])
     setIsServing(true)
     setTotalWait((value) => value + waitTime[currentItem.level])
     setSeconds(0)
@@ -130,7 +134,7 @@ export function ShopGame() {
       setIsServing(false)
       setFastServe(wasFast)
       setFastKind(wasFast ? kind : null)
-      setDemotedKind(newlyDemoted)
+      setDemotions(turnDemotions)
       finishTurn(updatedInventory)
       if (wasFast) window.setTimeout(() => setFastServe(false), 1500)
     }, 850)
@@ -159,7 +163,7 @@ export function ShopGame() {
     setRetrieving(null)
     setFastServe(false)
     setFastKind(null)
-    setDemotedKind(null)
+    setDemotions([])
     setSeconds(waitTime[initialInventory[customerOrders[0].kind].level])
     setTotalWait(0)
     setSelected(null)
@@ -170,8 +174,8 @@ export function ShopGame() {
     ? 'AMAZON S3 range tes objets selon leur usage. Après cinq demandes sans accès, un objet descend en RARE. Après deux autres demandes sans accès, il passe en GLACIER. La suite au prochain post !'
     : isServing && retrieving
         ? `Le vendeur récupère les ${fileNames[retrieving.kind]} pour le client !`
-        : demotedKind
-            ? `Les ${fileNames[demotedKind]} sont moins demandées : elles descendent vers ${levelLabel[inventory[demotedKind].level]} !`
+    : demotions.length > 0
+        ? `Les objets moins demandés descendent : ${demotions.map(({ kind, to }) => `${fileNames[kind]} vers ${levelLabel[to]}`).join(' · ')}.`
             : fastServe
               ? `Les ${fileNames[fastKind ?? customer.kind]} sont récupérées en un éclair !`
               : `Un client veut récupérer les ${fileNames[customer.kind]}. Elles sont ${item.level === 'archive' ? 'tout au fond !' : item.level === 'rare' ? 'dans les rayons du milieu !' : 'à côté du comptoir !'}`
@@ -179,6 +183,8 @@ export function ShopGame() {
   const stepLabel = `CLIENT ${Math.min(turn + 1, customerOrders.length)} / ${customerOrders.length}`
 
   return <div className="shop-game game-surface">
+    <div className="shop-layout">
+    <div className="shop-main">
     <DialogBox text={dialogText} className="shop-dialog" />
     <div className="shop-toolbar">
       <div className="mode-toggle" role="group" aria-label="Mode de jeu">
@@ -209,11 +215,12 @@ export function ShopGame() {
           <Clerk />
           <div className="clerk-label">TON VENDEUR</div>
         </div>
-        {retrieving && <motion.div className="delivery-flight" initial={{ left: '59%', top: retrieving.level === 'archive' ? '15%' : retrieving.level === 'rare' ? '41%' : '66%', opacity: 0, scale: 0.65 }} animate={{ left: '84%', top: '68%', opacity: 1, scale: 1, rotate: [0, 10, 0] }} transition={{ duration: 0.8, ease: 'easeInOut' }} aria-hidden="true">{fileIcons[retrieving.kind]}</motion.div>}
-        <div className="shop-counter-sign">AMAZON S3 <span>OBJETS · BUCKETS · CLÉS</span></div>
+        {retrieving && <motion.div className="delivery-flight" initial={{ left: '22%', top: retrieving.level === 'archive' ? '15%' : retrieving.level === 'rare' ? '41%' : '66%', opacity: 0, scale: 0.65 }} animate={{ left: '92%', top: '68%', opacity: 1, scale: 1, rotate: [0, 10, 0] }} transition={{ duration: 0.8, ease: 'easeInOut' }} aria-hidden="true">{fileIcons[retrieving.kind]}</motion.div>}
         {fastServe && <span className="counter-heart" aria-label="Service rapide">♥</span>}
       </div>
     </LayoutGroup>
+    </div>
+    <aside className="shop-sidebar" aria-label="Commandes et repères du jeu">
     {mode === 'manual' && !isServing && !isComplete && <div className="shop-actions" role="group" aria-label="Action du client">
       <PixelButton disabled={seconds > 0 || !isStored} onClick={retrieveCurrentFile}>RÉCUPÉRER L’OBJET ↑</PixelButton>
     </div>}
@@ -227,9 +234,10 @@ export function ShopGame() {
       }}>{isComplete ? 'REJOUER ↻' : isServing ? 'SERVICE...' : autoPlaying ? 'SIMULATION AUTO...' : seconds > 0 ? 'ATTENTE...' : 'CONTINUER →'}</PixelButton>}
       {mode === 'manual' && isComplete && <PixelButton onClick={resetGame}>REJOUER ↻</PixelButton>}
     </div>
-    {isComplete && <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'En mode manuel, déplace les objets entre les étagères pour choisir leur classe. Les récupérer ne les fait pas remonter.'}</small></div>}
-    <div className="game-legend"><span>LA BOUTIQUE = S3</span><i /> <span>RAPIDE = STANDARD</span><i /> <span>RARE = STANDARD-IA</span><i /> <span>ARCHIVE = GLACIER</span></div>
-    <div className="game-tip"><b>{mode === 'manual' ? 'À TOI DE JOUER' : 'ACCÈS AUX DONNÉES'}</b><span>{mode === 'manual' ? 'Les objets sont déjà rangés dans les étagères. Récupère ceux demandés et déplace les boîtes pour choisir leur classe. Les récupérer ne les fait pas remonter.' : 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. S’il est ensuite ignoré pendant deux autres demandes, il descend en GLACIER.'}</span></div>
+    <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'En mode manuel, déplace les objets entre les étagères pour choisir leur classe. Les récupérer ne les fait pas remonter.'}</small></div>
+    <div className="game-legend"><i /> <span>RAPIDE = STANDARD</span><i /> <span>RARE = STANDARD-IA + ONE ZONE-IA</span><i /> <span>ARCHIVE = GLACIER</span></div>
+    </aside>
+    </div>
     <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à récupérer' : 'récupération automatique'}.`}</div>
   </div>
 }

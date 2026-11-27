@@ -5,6 +5,9 @@
   font-family: 'IBM Plex Mono', monospace;
   color: #f8fafc;
   background: #161e2d;
+  --bg: #161e2d;
+  --surface: #1f2937;
+  --text: #f8fafc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

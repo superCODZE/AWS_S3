@@ -17,7 +17,6 @@ export function CoursePage() {
         <div className="course-heading"><span className="section-index">02 / S3 FACE AUX AUTRES SERVICES</span><h2>Amazon S3 et<br />les autres stockages.</h2><p>Compare EBS et EFS pour situer Amazon S3, puis découvre son modèle de stockage par objets, buckets et clés.</p></div>
         <div className="storage-type-grid">{storageTypes.map((type) => <article key={type.id} className={`storage-type-card ${type.color}`}><div className="type-icon">{type.icon}</div><span className="type-subtitle">{type.subtitle}</span><h3>{type.name}</h3><p>{type.description}</p></article>)}</div>
         <div className="key-example"><span className="example-tag">EXEMPLE DE CLÉ S3</span><code>photos/2026/vacances.jpg</code><p><b>photos/ n’est pas un vrai dossier.</b> Toute cette chaîne est une clé unique qui identifie l’objet dans son bucket.</p></div>
-        <div className="s3-transition"><span>ET MAINTENANT, PLACE À S3</span><p>Après avoir comparé EBS, EFS et S3, concentrons-nous sur <b>Amazon S3</b> : comment protéger ses objets, comprendre leur disponibilité et choisir la bonne classe de stockage.</p></div>
       </motion.section>
       <motion.section className="course-block reliability-block" initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
         <div className="course-heading"><span className="section-index">03 / PROTÉGER LES OBJETS S3</span><h2>Durabilité ≠<br />disponibilité.</h2><p>Pour un objet S3, la durabilité et la disponibilité répondent à deux questions différentes.</p></div>
