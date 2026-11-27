@@ -1,0 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Press+Start+2P&display=swap');
+@import "tailwindcss";
+
+:root {
+  font-family: 'IBM Plex Mono', monospace;
+  color: #f8fafc;
+  background: #161e2d;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --night: #161e2d;
+  --panel: #1f2937;
+  --panel-light: #263345;
+  --orange: #ff9900;
+  --orange-light: #ffb84d;
+  --red: #e5484d;
+  --green: #3fb950;
+  --muted: #91a0b7;
+  --line: #39475a;
+  --pixel: 'Press Start 2P', monospace;
+  --mono: 'IBM Plex Mono', monospace;
+  font-optical-sizing: auto;
+}
+
+* { box-sizing: border-box; }
+html { min-width: 320px; scroll-behavior: smooth; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--night); }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { color: inherit; }
+a { color: inherit; text-decoration: none; }
+::selection { color: var(--night); background: var(--orange); }
+:focus-visible { outline: 3px solid #ffd37f; outline-offset: 4px; }
