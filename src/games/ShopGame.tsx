@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion'
 import { Clerk, Customer, Shelf, type BoxKind, Box } from '../components/Sprites'
-import { DialogBox } from '../components/DialogBox'
 import { PixelButton } from '../components/PixelButton'
 
 type Level = 'archive' | 'rare' | 'rapide'
 type Inventory = Record<BoxKind, { level: Level; count: number; idleTurns: number }>
 type CustomerOrder = { kind: BoxKind; color: string }
 type Demotion = { kind: BoxKind; from: Level; to: Level; idleTurns: number }
+type TransactionSummary = { customer: number; kind: BoxKind; level: Level; wait: number; demotions: Demotion[] }
 
 const initialInventory: Inventory = {
   photo: { level: 'rapide', count: 0, idleTurns: 0 },
@@ -54,15 +54,17 @@ export function ShopGame() {
   const [storedKinds, setStoredKinds] = useState<BoxKind[]>(initialStoredKinds)
   const [turn, setTurn] = useState(0)
   const [mode, setMode] = useState<'auto' | 'manual'>('auto')
-  const [autoPlaying, setAutoPlaying] = useState(true)
+  const [autoAdvance, setAutoAdvance] = useState(true)
+  const [awaitingNext, setAwaitingNext] = useState(false)
   const [isServing, setIsServing] = useState(false)
+  const serviceTimeout = useRef<number | null>(null)
   const [retrieving, setRetrieving] = useState<{ kind: BoxKind; level: Level } | null>(null)
   const [fastServe, setFastServe] = useState(false)
-  const [fastKind, setFastKind] = useState<BoxKind | null>(null)
-  const [demotions, setDemotions] = useState<Demotion[]>([])
+  const [lastTransaction, setLastTransaction] = useState<TransactionSummary | null>(null)
   const [seconds, setSeconds] = useState(waitTime.rapide)
   const [totalWait, setTotalWait] = useState(0)
   const [selected, setSelected] = useState<BoxKind | null>(null)
+  const [customerDropTarget, setCustomerDropTarget] = useState(false)
 
   const isComplete = turn >= customerOrders.length
   const customer = customerOrders[Math.min(turn, customerOrders.length - 1)]
@@ -73,10 +75,14 @@ export function ShopGame() {
   const customerKey = `customer-${turn}`
 
   useEffect(() => {
-    if (seconds <= 0 || isComplete || isServing || (mode === 'auto' && !autoPlaying)) return
+    if (seconds <= 0 || isComplete || isServing) return
     const timer = window.setInterval(() => setSeconds((value) => Math.max(0, value - 1)), 500)
     return () => window.clearInterval(timer)
-  }, [seconds, mode, autoPlaying, isComplete, isServing])
+  }, [seconds, isComplete, isServing])
+
+  useEffect(() => () => {
+    if (serviceTimeout.current !== null) window.clearTimeout(serviceTimeout.current)
+  }, [])
 
   const moveTo = (kind: BoxKind, level: Level) => {
     setInventory((previous) => ({ ...previous, [kind]: { ...previous[kind], level, idleTurns: 0 } }))
@@ -85,9 +91,20 @@ export function ShopGame() {
 
   const finishTurn = useCallback((updatedInventory: Inventory) => {
     const nextTurn = turn + 1
+    if (mode === 'auto' && nextTurn < customerOrders.length) {
+      setAwaitingNext(true)
+      setSeconds(0)
+      setAutoAdvance(false)
+      return
+    }
     setTurn(nextTurn)
     setSeconds(getWaitForTurn(nextTurn, updatedInventory))
-  }, [turn])
+    setAwaitingNext(false)
+    if (mode === 'auto') setAutoAdvance(false)
+    if (nextTurn >= customerOrders.length) {
+      setMode('manual')
+    }
+  }, [mode, turn])
 
   const retrieveCurrentFile = useCallback(() => {
     if (!isStored || isServing || isComplete) return
@@ -123,92 +140,129 @@ export function ShopGame() {
     setInventory(updatedInventory)
     setRetrieving({ kind, level: currentItem.level })
     setFastServe(false)
-    setFastKind(null)
-    setDemotions([])
     setIsServing(true)
     setTotalWait((value) => value + waitTime[currentItem.level])
     setSeconds(0)
-
-    window.setTimeout(() => {
+    serviceTimeout.current = window.setTimeout(() => {
+      serviceTimeout.current = null
       setRetrieving(null)
       setIsServing(false)
       setFastServe(wasFast)
-      setFastKind(wasFast ? kind : null)
-      setDemotions(turnDemotions)
+      setLastTransaction({
+        customer: turn + 1,
+        kind,
+        level: currentItem.level,
+        wait: waitTime[currentItem.level],
+        demotions: turnDemotions,
+      })
       finishTurn(updatedInventory)
       if (wasFast) window.setTimeout(() => setFastServe(false), 1500)
     }, 850)
-  }, [customer.kind, finishTurn, inventory, isComplete, isServing, isStored, mode, storedKinds])
+  }, [customer.kind, finishTurn, inventory, isComplete, isServing, isStored, mode, storedKinds, turn])
 
   useEffect(() => {
-    if (mode !== 'auto' || !autoPlaying || seconds > 0 || isServing || isComplete) return
+    if (mode !== 'auto' || awaitingNext || !autoAdvance || seconds > 0 || isServing || isComplete) return
     const timer = window.setTimeout(retrieveCurrentFile, 450)
     return () => window.clearTimeout(timer)
-  }, [mode, autoPlaying, seconds, isServing, isComplete, retrieveCurrentFile])
+  }, [mode, awaitingNext, autoAdvance, seconds, isServing, isComplete, retrieveCurrentFile])
 
   const handleDrop = (event: DragEvent<HTMLDivElement>, level: Level) => {
     event.preventDefault()
     const kind = event.dataTransfer.getData('text/plain') as BoxKind
     if (boxKinds.includes(kind) && storedKinds.includes(kind)) moveTo(kind, level)
   }
+  const handleCustomerDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    if (mode === 'manual') setCustomerDropTarget(true)
+  }
+  const handleCustomerDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+    setCustomerDropTarget(false)
+  }
+  const handleCustomerDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setCustomerDropTarget(false)
+    if (mode !== 'manual' || isServing || isComplete || awaitingNext || seconds > 0) return
+    const kind = boxKinds.find((candidate) => candidate === event.dataTransfer.getData('text/plain'))
+    if (kind === customer.kind && storedKinds.includes(kind)) retrieveCurrentFile()
+  }
   const onBoxDrag = (event: DragEvent<HTMLButtonElement>, kind: BoxKind) => event.dataTransfer.setData('text/plain', kind)
   const onBoxClick = (kind: BoxKind) => {
-    if (mode === 'manual') setSelected((value) => value === kind ? null : kind)
+    if (mode === 'manual' && !awaitingNext) setSelected((value) => value === kind ? null : kind)
+  }
+  const advanceToNextCustomer = () => {
+    const nextTurn = turn + 1
+    setTurn(nextTurn)
+    setSeconds(getWaitForTurn(nextTurn, inventory))
+    setAwaitingNext(false)
+    setAutoAdvance(mode === 'auto')
   }
   const resetGame = () => {
+    if (serviceTimeout.current !== null) {
+      window.clearTimeout(serviceTimeout.current)
+      serviceTimeout.current = null
+    }
     setInventory(initialInventory)
     setStoredKinds(initialStoredKinds)
     setTurn(0)
     setIsServing(false)
     setRetrieving(null)
     setFastServe(false)
-    setFastKind(null)
-    setDemotions([])
+    setLastTransaction(null)
+    setAwaitingNext(false)
     setSeconds(waitTime[initialInventory[customerOrders[0].kind].level])
     setTotalWait(0)
     setSelected(null)
-    setAutoPlaying(true)
+    setAutoAdvance(mode === 'auto')
   }
 
-  const dialogText = isComplete
-    ? 'AMAZON S3 range tes objets selon leur usage. Après cinq demandes sans accès, un objet descend en RARE. Après deux autres demandes sans accès, il passe en GLACIER. La suite au prochain post !'
-    : isServing && retrieving
-        ? `Le vendeur récupère les ${fileNames[retrieving.kind]} pour le client !`
-    : demotions.length > 0
-        ? `Les objets moins demandés descendent : ${demotions.map(({ kind, to }) => `${fileNames[kind]} vers ${levelLabel[to]}`).join(' · ')}.`
-            : fastServe
-              ? `Les ${fileNames[fastKind ?? customer.kind]} sont récupérées en un éclair !`
-              : `Un client veut récupérer les ${fileNames[customer.kind]}. Elles sont ${item.level === 'archive' ? 'tout au fond !' : item.level === 'rare' ? 'dans les rayons du milieu !' : 'à côté du comptoir !'}`
+  const transactionMessage = lastTransaction
+    ? `Client ${lastTransaction.customer} : les ${fileNames[lastTransaction.kind]} ont été récupérées dans la classe ${levelLabel[lastTransaction.level]} en ${lastTransaction.wait} s.${lastTransaction.demotions.length > 0 ? ` Déclassements : ${lastTransaction.demotions.map(({ kind, from, to }) => `${fileNames[kind]} ${levelLabel[from]} → ${levelLabel[to]}`).join(' · ')}.` : ''}`
+    : 'Le récapitulatif de chaque transaction apparaîtra ici.'
 
   const stepLabel = `CLIENT ${Math.min(turn + 1, customerOrders.length)} / ${customerOrders.length}`
 
   return <div className="shop-game game-surface">
     <div className="shop-layout">
     <div className="shop-main">
-    <DialogBox text={dialogText} className="shop-dialog" />
+    <div className="dialog-box shop-dialog" role="status" aria-live="polite">
+      <span className="dialog-star" aria-hidden="true">✦</span>
+      <span>{transactionMessage}</span>
+    </div>
     <div className="shop-toolbar">
       <div className="mode-toggle" role="group" aria-label="Mode de jeu">
-        <button className={mode === 'auto' ? 'active' : ''} onClick={() => setMode('auto')}>AUTOMATIQUE</button>
-        <button className={mode === 'manual' ? 'active' : ''} onClick={() => setMode('manual')}>MANUEL</button>
+      <button type="button" className={mode === 'auto' ? 'active' : ''} onClick={() => {
+        setMode('auto')
+        setAutoAdvance(true)
+      }}>AUTOMATIQUE</button>
+        <button type="button" className={mode === 'manual' ? 'active' : ''} onClick={() => {
+          setMode('manual')
+          setAutoAdvance(false)
+          setSelected(null)
+        }}>MANUEL</button>
       </div>
-      <div className="shop-toolbar-actions">
-        {mode === 'auto' && <button className="auto-control" onClick={() => setAutoPlaying((playing) => !playing)} aria-label={autoPlaying ? 'Mettre le jeu automatique en pause' : 'Reprendre le jeu automatique'}>{autoPlaying ? 'Ⅱ PAUSE AUTO' : '▶ REPRENDRE'}</button>}
-        <div className="speed-indicator"><span>VITESSE</span><b>» x2</b></div>
-      </div>
+        <PixelButton type="button" variant="secondary" onClick={resetGame}>RÉINITIALISER ↻</PixelButton>
     </div>
     <LayoutGroup id="s3-shop">
       <div className="shop-scene">
         <div className="distance-arrow"><span>LOIN</span><i /><span>PROCHE</span></div>
         <div className="shelves-column">
           {(['archive', 'rare', 'rapide'] as const).map((level) => <Shelf key={level} label={levelLabel[level]} distance={level === 'archive' ? 'STOCKAGE FROID' : level === 'rare' ? 'STOCKAGE ÉCONOME' : 'ACCÈS RAPIDE'} className={`shelf-${level}`} onDrop={(event) => handleDrop(event, level)}>
-            {boxKinds.filter((kind) => storedKinds.includes(kind) && inventory[kind].level === level).map((kind) => <Box key={kind} kind={kind} count={inventory[kind].count} draggable={mode === 'manual'} selected={selected === kind} onClick={() => onBoxClick(kind)} onDragStart={(event) => onBoxDrag(event, kind)} />)}
+            {boxKinds.filter((kind) => storedKinds.includes(kind) && inventory[kind].level === level).map((kind) => <Box key={kind} kind={kind} count={inventory[kind].count} draggable={mode === 'manual' && !awaitingNext} selected={selected === kind} onClick={() => onBoxClick(kind)} onDragStart={(event) => onBoxDrag(event, kind)} />)}
           </Shelf>)}
         </div>
-        <div className="shop-characters">
+        <div
+          className={`shop-characters${customerDropTarget ? ' drop-target' : ''}`}
+          onDragOver={handleCustomerDragOver}
+          onDragLeave={handleCustomerDragLeave}
+          onDrop={handleCustomerDrop}
+          role="group"
+          aria-label={mode === 'manual' ? 'Zone de dépôt du client' : 'Client et vendeur'}
+        >
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={customerKey} className="customer-arrival" initial={{ x: 42, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -42, opacity: 0 }} transition={{ duration: 0.4 }}>
               <Customer color={customer.color}>
-                <span className="customer-demand">{isServing ? 'REÇU !' : isComplete ? '♥' : `${fileIcons[customer.kind]} ${fileNames[customer.kind]}`}</span>
+                <span className="customer-demand">{isServing || awaitingNext ? 'REÇU !' : isComplete ? '♥' : `${fileIcons[customer.kind]} ${fileNames[customer.kind]}`}</span>
               </Customer>
             </motion.div>
           </AnimatePresence>
@@ -221,23 +275,24 @@ export function ShopGame() {
     </LayoutGroup>
     </div>
     <aside className="shop-sidebar" aria-label="Commandes et repères du jeu">
-    {mode === 'manual' && !isServing && !isComplete && <div className="shop-actions" role="group" aria-label="Action du client">
-      <PixelButton disabled={seconds > 0 || !isStored} onClick={retrieveCurrentFile}>RÉCUPÉRER L’OBJET ↑</PixelButton>
-    </div>}
-    {mode === 'manual' && selected && !isServing && <div className="manual-move" aria-live="polite"><span>BOÎTE SÉLECTIONNÉE : {fileNames[selected]}</span><div>{(['archive', 'rare', 'rapide'] as const).map((level) => <button key={level} onClick={() => { moveTo(selected, level); setSelected(null) }}>{levelLabel[level]}</button>)}</div></div>}
+    {mode === 'manual' && selected && !isServing && !awaitingNext && <div className="manual-move" aria-live="polite"><span>BOÎTE SÉLECTIONNÉE : {fileNames[selected]}</span><div>{(['archive', 'rare', 'rapide'] as const).map((level) => <button key={level} onClick={() => { moveTo(selected, level); setSelected(null) }}>{levelLabel[level]}</button>)}</div></div>}
     <div className="shop-status">
       <div className="waiting-copy"><span>ATTENTE</span><b>{String(seconds).padStart(2, '0')} s</b><div className="waiting-track"><span style={{ width: `${Math.min(100, (seconds / targetWait) * 100)}%` }} /></div></div>
       <span className="turn-count">{stepLabel}</span>
-      {mode === 'auto' && <PixelButton disabled={isServing || (!isComplete && (autoPlaying || seconds > 0))} onClick={() => {
+      {awaitingNext && <PixelButton type="button" onClick={advanceToNextCustomer}>SUIVANT →</PixelButton>}
+      {mode === 'auto' && !awaitingNext && <PixelButton disabled={isServing || seconds > 0} onClick={() => {
         if (isComplete) resetGame()
-        else retrieveCurrentFile()
-      }}>{isComplete ? 'REJOUER ↻' : isServing ? 'SERVICE...' : autoPlaying ? 'SIMULATION AUTO...' : seconds > 0 ? 'ATTENTE...' : 'CONTINUER →'}</PixelButton>}
+        else {
+          setAutoAdvance(false)
+          retrieveCurrentFile()
+        }
+      }}>{isComplete ? 'REJOUER ↻' : isServing ? 'ENVOI...' : seconds > 0 ? 'ATTENTE...' : 'SERVIR →'}</PixelButton>}
       {mode === 'manual' && isComplete && <PixelButton onClick={resetGame}>REJOUER ↻</PixelButton>}
     </div>
     <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'En mode manuel, déplace les objets entre les étagères pour choisir leur classe. Les récupérer ne les fait pas remonter.'}</small></div>
     <div className="game-legend"><i /> <span>RAPIDE = STANDARD</span><i /> <span>RARE = STANDARD-IA + ONE ZONE-IA</span><i /> <span>ARCHIVE = GLACIER</span></div>
     </aside>
     </div>
-    <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à récupérer' : 'récupération automatique'}.`}</div>
+    <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : awaitingNext ? `Client ${turn + 1} servi. Active le bouton Suivant pour continuer.` : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à glisser vers le client après le compte à rebours' : 'récupération automatique'}.`}</div>
   </div>
 }
