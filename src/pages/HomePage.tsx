@@ -1,23 +1,55 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Clerk, Customer } from '../components/Sprites'
+import { StorageHero } from '../components/StorageHero'
+import { LearningArtwork } from '../components/LearningArtwork'
+import { TopicsArtwork } from '../components/TopicsArtwork'
+import { PracticeArtwork } from '../components/PracticeArtwork'
+
+const learningSteps = [
+  {
+    title: 'Comprendre',
+    description: 'Découvre comment les buckets, les objets et les clés organisent tes fichiers.',
+    action: 'Lire le cours',
+    to: '/cours',
+    artwork: 'course',
+  },
+  {
+    title: 'Explorer',
+    description: 'Dans la boutique S3, range les fichiers selon leur fréquence d’accès.',
+    action: 'Ouvrir la boutique',
+    to: '/jeux/boutique',
+    artwork: 'shop',
+  },
+  {
+    title: 'Jouer',
+    description: 'Choisis la bonne classe de stockage pour chaque situation du quiz.',
+    action: 'Lancer le quiz',
+    to: '/jeux/quiz',
+    artwork: 'quiz',
+  },
+] as const
 
 const learningTopics = [
   {
-    title: 'C’est quoi Amazon S3 ?',
-    description: 'Découvre comment les buckets, les objets et les clés organisent tes fichiers dans le cloud.',
+    title: 'Les bases d’Amazon S3',
+    description: 'Comprends comment les buckets, les objets et les clés organisent tes fichiers.',
+    icon: 'M3 8h18l-2 13H5zM3 8V5h18v3M9 12h6',
   },
   {
     title: 'Durabilité et disponibilité',
-    description: 'Comprends la différence entre conserver tes données et pouvoir y accéder quand tu en as besoin.',
+    description: 'Distingue la conservation de tes données de la possibilité d’y accéder quand tu en as besoin.',
+    icon: 'M12 2 4 5v7l3 5 5 4 5-4 3-5V5zM8 11l3 3 5-5',
   },
   {
     title: 'Cycle de vie',
-    description: 'Automatise le changement de classe ou la suppression des données.',
+    description: 'Définis quand un objet doit changer de classe de stockage ou être supprimé.',
+    icon: 'M4 9V6l3-3h10l3 3v3m-4-4 4 4 3-4M20 15v3l-3 3H7l-3-3v-3m4 4-4-4-3 4',
   },
 ]
 
 export function HomePage() {
+  const [pathPaused, setPathPaused] = useState(false)
   const reduceMotion = useReducedMotion() ?? false
   const revealSection = reduceMotion
     ? { initial: false }
@@ -33,65 +65,28 @@ export function HomePage() {
           transition={{ duration: reduceMotion ? 0 : 0.45 }}
         >
           <h1 id="home-title">
-            Amazon S3
-            <span className="title-dot">.</span>
+            Amazon S3,<br />
+            <span className="hero-title-accent">en pratique.</span>
           </h1>
           <p>
-            Découvre comment Amazon S3 stocke et retrouve tes fichiers, puis
-            mets tes connaissances à l’épreuve dans des expériences interactives.
+            Apprends à stocker et à retrouver tes fichiers dans le cloud.
+            Entraîne-toi avec la boutique S3 et le quiz.
           </p>
           <div className="hero-actions">
             <Link className="pixel-button primary" to="/cours">
-              Découvrir le cours <span aria-hidden="true">↗</span>
+              Commencer le cours
             </Link>
             <Link className="pixel-button secondary" to="/jeux">
-              Voir les jeux <span aria-hidden="true">▶</span>
+              Voir les jeux
             </Link>
           </div>
           <div className="hero-meta" aria-label="À propos du parcours">
-            <span>SIMULATION LOCALE</span>
-            <span>SANS COMPTE AWS</span>
-            <span>À TON RYTHME</span>
+            <span>Simulations locales</span>
+            <span>Sans compte AWS</span>
           </div>
         </motion.div>
 
-        <motion.div
-          className="hero-scene pixel-panel"
-          role="img"
-          aria-label="Illustration pixel-art d’une boutique de stockage cloud"
-          initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: reduceMotion ? 0 : 0.15, duration: 0.45 }}
-        >
-          <div className="scene-top">
-            <span>FIG. 01 — TON CLOUD</span>
-            <span className="scene-lights" aria-hidden="true"><i /><i /><i /></span>
-          </div>
-          <div className="hero-shop">
-            <div className="cloud-cloud">
-              <span aria-hidden="true">☁</span>
-              <b>TES FICHIERS,<br />BIEN GARDÉS</b>
-            </div>
-            <div className="hero-cloud-dots" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-            <div className="hero-shelf" aria-hidden="true">
-              <span>▧</span><span>▤</span><span>♫</span><span>▶</span><span>▰</span>
-            </div>
-            <div className="shop-sign">AMAZON S3</div>
-            <div className="shop-counter">
-              <div className="hero-clerk"><Clerk /><span>VENDEUR</span></div>
-              <div className="hero-customers">
-                <Customer color="blue" />
-                <Customer color="violet" />
-                <Customer color="pink" />
-              </div>
-            </div>
-          </div>
-          <div className="scene-caption">
-            <span><i className="legend-dot" /> OBJETS STOCKÉS</span>
-            <span>SIMULATION LOCALE <b>● ACTIVE</b></span>
-          </div>
-          <span className="scene-sticker" aria-hidden="true">CLOUD<br />MADE<br />SIMPLE</span>
-        </motion.div>
+        <StorageHero />
       </section>
 
       <motion.section
@@ -101,77 +96,64 @@ export function HomePage() {
         viewport={{ once: true, amount: 0.15 }}
         transition={{ duration: 0.5, ease: 'easeOut' }}
       >
-        <header className="section-heading">
-          <span className="section-index">TON PARCOURS</span>
-          <h2 id="learning-path-title">Trois étapes pour progresser</h2>
-          <p>Avance à ton rythme, des premières notions aux mises en situation.</p>
+        <header className="path-heading">
+          <div>
+            <h2 id="learning-path-title">Ton parcours S3</h2>
+            <p>Trois étapes, à ton rythme.</p>
+          </div>
+          {!reduceMotion && (
+            <button className="path-motion-toggle" type="button" onClick={() => setPathPaused(!pathPaused)}>
+              <span aria-hidden="true">{pathPaused ? '▶' : 'Ⅱ'}</span>
+              {pathPaused ? 'Reprendre les animations' : 'Mettre les animations en pause'}
+            </button>
+          )}
         </header>
-        <ol className="path-steps">
-          <li className="path-step">
-            <div className="path-step-heading">
-              <span className="path-number">01</span>
-              <span className="path-icon" aria-hidden="true">▧</span>
-            </div>
-            <h3>Comprendre</h3>
-            <p>Pars d’une question simple : où et comment garder un fichier en ligne ?</p>
-          </li>
-          <li className="path-step">
-            <div className="path-step-heading">
-              <span className="path-number">02</span>
-              <span className="path-icon" aria-hidden="true">⌕</span>
-            </div>
-            <h3>Explorer</h3>
-            <p>Compare les approches et repère leurs usages dans des cas concrets.</p>
-          </li>
-          <li className="path-step">
-            <div className="path-step-heading">
-              <span className="path-number">03</span>
-              <span className="path-icon" aria-hidden="true">▶</span>
-            </div>
-            <h3>Jouer</h3>
-            <p>Teste tes décisions dans des scénarios courts, interactifs et simulés.</p>
-          </li>
+        <ol className="path-steps" data-paused={pathPaused}>
+          {learningSteps.map(({ title, description, action, to, artwork }, index) => (
+            <li className="path-step" key={title}>
+              <div className="path-artwork-stage"><LearningArtwork kind={artwork} /></div>
+              <div className="path-step-copy">
+                <span className="path-number">ÉTAPE {index + 1}</span>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+              <Link className="path-link" to={to} reloadDocument>{action}</Link>
+            </li>
+          ))}
         </ol>
       </motion.section>
 
-      <motion.section
-        className="learning-topics"
-        aria-labelledby="learning-topics-title"
-        {...revealSection}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={{ duration: 0.5, delay: 0.08, ease: 'easeOut' }}
-      >
-        <header className="section-heading">
-          <span className="section-index">REPÈRES CONCRETS</span>
-          <h2 id="learning-topics-title">Ce que tu vas apprendre</h2>
+      <section className="learning-topics" aria-labelledby="learning-topics-title">
+        <header className="topics-heading">
+          <h2 id="learning-topics-title">Ce que tu vas <span>apprendre</span></h2>
         </header>
-        <div className="learning-topic-grid">
-          {learningTopics.map((topic) => (
-            <article className="learning-topic" key={topic.title}>
-              <h3>{topic.title}</h3>
-              <p>{topic.description}</p>
-            </article>
+        <ul className="learning-topic-list" role="list">
+          {learningTopics.map(({ title, description, icon }) => (
+            <li className="learning-topic" key={title}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d={icon} fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              <div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+            </li>
           ))}
-        </div>
-      </motion.section>
+        </ul>
+        <TopicsArtwork reduceMotion={reduceMotion} />
+      </section>
 
-      <motion.section
-        className="home-cta"
-        aria-labelledby="home-cta-title"
-        {...revealSection}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-      >
-        <span className="cta-star" aria-hidden="true">✳</span>
-        <div>
+      <section className="home-cta" aria-labelledby="home-cta-title">
+        <div className="practice-copy">
           <span className="eyebrow">PLACE À LA PRATIQUE</span>
-          <h2 id="home-cta-title">Prêt·e à tester tes choix ?</h2>
-          <p>Passe des notions à l’action avec un scénario interactif.</p>
+          <h2 id="home-cta-title">À toi de <span>jouer.</span></h2>
+          <p>Range les fichiers dans la boutique S3 ou teste tes choix dans le quiz sur les classes de stockage.</p>
+          <Link className="pixel-button primary" to="/jeux" reloadDocument>
+            Choisir un jeu
+          </Link>
         </div>
-        <Link className="pixel-button primary" to="/jeux">
-          Lancer un jeu <span aria-hidden="true">↗</span>
-        </Link>
-      </motion.section>
+        <PracticeArtwork reduceMotion={reduceMotion} />
+      </section>
     </div>
   )
 }

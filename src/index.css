@@ -22,12 +22,29 @@
   --line: #39475a;
   --pixel: 'Press Start 2P', monospace;
   --mono: 'IBM Plex Mono', monospace;
+  --sans: 'IBM Plex Sans', sans-serif;
+  --type-display: clamp(2.1875rem,4.1vw,4rem);
+  --type-section: clamp(1.5rem,2.6vw,2.25rem);
+  --type-item: clamp(1.25rem,1.8vw,1.625rem);
+  --type-lead: clamp(1.0625rem,1.35vw,1.3125rem);
+  --type-body: 1rem;
+  --type-ui: .875rem;
+  --type-label: .75rem;
+  --leading-display: 1.22;
+  --leading-heading: 1.35;
+  --leading-copy: 1.65;
   font-optical-sizing: auto;
 }
 
+@media (max-width:600px) {
+  :root {
+    --type-display: clamp(1.875rem,7.5vw,2.625rem);
+  }
+}
+
 * { box-sizing: border-box; }
-html { min-width: 320px; scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--night); }
+html { scroll-behavior: smooth; }
+body { margin: 0; min-height: 100vh; background: var(--night); }
 button, input { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; }

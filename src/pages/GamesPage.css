@@ -1,0 +1,121 @@
+.content-page.games-page {
+  padding-block: clamp(38px, 5vw, 76px) clamp(44px, 6vw, 88px);
+}
+
+.arcade-intro {
+  margin-bottom: clamp(24px, 3.5vw, 46px);
+}
+
+.arcade-intro h1 {
+  margin: 0 0 14px;
+  font: 700 var(--type-section)/var(--leading-heading) var(--mono);
+}
+
+.arcade-intro h1 span {
+  color: var(--orange);
+}
+
+.games-page .arcade-intro p {
+  max-width: 58ch;
+  margin: 0;
+  color: #d0dbea;
+  font: 400 var(--type-body)/var(--leading-copy) var(--sans);
+}
+
+.arcade-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 2.6vw, 36px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arcade-game {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  min-width: 0;
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 5px 5px #0d1420;
+  transition: border-color .16s ease, background-color .16s ease;
+}
+
+.arcade-game:hover,
+.arcade-game:focus-visible {
+  border-color: var(--orange);
+  background-color: #232f40;
+}
+
+.arcade-preview {
+  display: grid;
+  place-items: center;
+  min-height: clamp(128px, 12vw, 184px);
+  background: radial-gradient(ellipse at 50% 55%, #ff990015, transparent 65%);
+}
+
+.arcade-preview .path-artwork {
+  width: min(100%, 318px);
+}
+
+.arcade-preview .path-artwork * {
+  animation-play-state: paused;
+}
+
+.arcade-game:is(:hover, :focus-visible) .path-artwork * {
+  animation-play-state: running;
+}
+
+.arcade-game-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 14px;
+}
+
+.arcade-format {
+  color: var(--orange);
+  font: 600 var(--type-label)/1.4 var(--mono);
+}
+
+.arcade-game-copy h2 {
+  margin: 8px 0;
+  font: 700 1.125rem/var(--leading-heading) var(--mono);
+}
+
+.games-page .arcade-game-copy p {
+  max-width: 48ch;
+  margin: 0 0 18px;
+  color: #d0dbea;
+  font: 400 var(--type-body)/var(--leading-copy) var(--sans);
+}
+
+.arcade-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: auto;
+  padding: 0 13px;
+  background: var(--orange);
+  color: var(--night);
+  font: 700 var(--type-ui)/1.4 var(--mono);
+}
+
+.arcade-action svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+@media (max-width: 660px) {
+  .arcade-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arcade-preview .path-artwork {
+    width: min(100%, 242px);
+  }
+}

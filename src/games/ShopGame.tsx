@@ -269,7 +269,7 @@ export function ShopGame() {
           <Clerk />
           <div className="clerk-label">TON VENDEUR</div>
         </div>
-        {retrieving && <motion.div className="delivery-flight" initial={{ left: '22%', top: retrieving.level === 'archive' ? '15%' : retrieving.level === 'rare' ? '41%' : '66%', opacity: 0, scale: 0.65 }} animate={{ left: '92%', top: '68%', opacity: 1, scale: 1, rotate: [0, 10, 0] }} transition={{ duration: 0.8, ease: 'easeInOut' }} aria-hidden="true">{fileIcons[retrieving.kind]}</motion.div>}
+        {retrieving && <motion.div className="delivery-flight" initial={{ left: '22%', top: retrieving.level === 'archive' ? '15%' : retrieving.level === 'rare' ? '41%' : '66%', opacity: 0, scale: 0.65 }} animate={{ left: 'var(--shop-delivery-x)', top: 'var(--shop-delivery-y)', opacity: 1, scale: 1, rotate: [0, 10, 0] }} transition={{ duration: 0.8, ease: 'easeInOut' }} aria-hidden="true">{fileIcons[retrieving.kind]}</motion.div>}
         {fastServe && <span className="counter-heart" aria-label="Service rapide">♥</span>}
       </div>
     </LayoutGroup>
@@ -290,7 +290,11 @@ export function ShopGame() {
       {mode === 'manual' && isComplete && <PixelButton onClick={resetGame}>REJOUER ↻</PixelButton>}
     </div>
     <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'En mode manuel, déplace les objets entre les étagères pour choisir leur classe. Les récupérer ne les fait pas remonter.'}</small></div>
-    <div className="game-legend"><i /> <span>RAPIDE = STANDARD</span><i /> <span>RARE = STANDARD-IA + ONE ZONE-IA</span><i /> <span>ARCHIVE = GLACIER</span></div>
+    <ul className="game-legend" role="list">
+      <li>Rapide <span>Standard</span></li>
+      <li>Rare <span>Standard-IA + One Zone-IA</span></li>
+      <li>Archive <span>Glacier</span></li>
+    </ul>
     </aside>
     </div>
     <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : awaitingNext ? `Client ${turn + 1} servi. Active le bouton Suivant pour continuer.` : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à glisser vers le client après le compte à rebours' : 'récupération automatique'}.`}</div>

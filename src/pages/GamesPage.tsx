@@ -1,14 +1,54 @@
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { LearningArtwork } from '../components/LearningArtwork'
+import './GamesPage.css'
 
 const games = [
-  { id: 'boutique', number: '01', title: 'La Boutique S3', text: 'Range les objets selon leur fréquence d’accès. Seras-tu plus rapide que le cloud ?', icon: '▦', color: 'orange', stat: 'GESTION DE STOCK' },
-  { id: 'quiz', number: '02', title: 'Quelle classe choisir ?', text: '8 scénarios, 7 classes de stockage. Choisis la classe qui correspond à l’usage.', icon: '◈', color: 'purple', stat: 'QUIZ · 8 QUESTIONS' },
-]
+  {
+    id: 'boutique',
+    artwork: 'shop',
+    title: 'La Boutique S3',
+    description: 'Range les objets sur les rayons selon leur fréquence d’accès.',
+    format: 'Simulation de stockage',
+    action: 'Ouvrir la boutique',
+  },
+  {
+    id: 'quiz',
+    artwork: 'quiz',
+    title: 'Quelle classe choisir ?',
+    description: 'Pour chaque situation, choisis la classe de stockage adaptée.',
+    format: 'Quiz · 8 questions',
+    action: 'Lancer le quiz',
+  },
+] as const
 
 export function GamesPage() {
-  return <div className="content-page games-page">
-    <section className="page-intro"><span className="eyebrow">LA SALLE DE JEU · 2 EXPÉRIENCES</span><h1>Apprendre en <span>jouant.</span></h1><p>Pas de compte AWS, pas de risque. Juste toi, quelques objets et une bonne dose de curiosité.</p></section>
-    <div className="games-grid">{games.map((game, index) => <motion.article key={game.id} className={`game-card ${game.color}`} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.06 }}><Link to={`/jeux/${game.id}`} aria-label={`Jouer à ${game.title}`}><span className="game-number">{game.number} / 02</span><div className="game-illustration"><span className="game-icon" aria-hidden="true">{game.icon}</span></div><div className="game-card-copy"><span className="game-stat">{game.stat}</span><h2>{game.title}</h2><p>{game.text}</p><span className="game-link">LANCER LE JEU <b>↗</b></span></div></Link></motion.article>)}</div>
-  </div>
+  return (
+    <div className="content-page games-page">
+      <header className="arcade-intro">
+        <h1>La salle de <span>jeu.</span></h1>
+        <p>Entraîne-toi à ranger des objets et à choisir une classe de stockage S3. Aucun compte AWS n’est nécessaire.</p>
+      </header>
+
+      <ul className="arcade-grid" role="list">
+        {games.map(({ id, artwork, title, description, format, action }) => (
+          <li key={id}>
+            <Link className="arcade-game" to={`/jeux/${id}`} reloadDocument>
+              <div className="arcade-preview"><LearningArtwork kind={artwork} /></div>
+              <div className="arcade-game-copy">
+                <span className="arcade-format">{format}</span>
+                <h2>{title}</h2>
+                <p>{description}</p>
+                <span className="arcade-action">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <path d="M4 2l10 6-10 6z" fill="currentColor" />
+                  </svg>
+                  {action}
+                </span>
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
 }
