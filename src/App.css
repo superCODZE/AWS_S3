@@ -3293,7 +3293,7 @@ body { font-size:16px; }
 }
 
 .shop-game-shell .shop-characters {
-  gap:10px;
+  gap:32px;
   min-width:0;
   padding:28px 0 16px;
 }
@@ -3313,6 +3313,7 @@ body { font-size:16px; }
   left:50%;
   max-width:110px;
   transform:translateX(-50%);
+  z-index:1;
 }
 
 .shop-game-shell .shop-sidebar .waiting-copy {
@@ -3350,7 +3351,7 @@ body { font-size:16px; }
 
   .shop-game-shell .shop-characters {
     grid-column:1 / -1;
-    gap:24px;
+    gap:32px;
   }
 
   .shop-game-shell .clerk-label {

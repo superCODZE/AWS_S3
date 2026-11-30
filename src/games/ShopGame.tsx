@@ -43,6 +43,11 @@ const levelLabel: Record<Level, string> = { archive: 'ARCHIVE', rare: 'RARE', ra
 const lowerLevel: Record<Level, Level> = { archive: 'archive', rare: 'archive', rapide: 'rare' }
 const INACTIVE_REQUESTS_TO_DEMOTE: Partial<Record<Level, number>> = { rapide: 5, rare: 2 }
 
+function getRequiredDemotion(item: Inventory[BoxKind]) {
+  const demotionLimit = INACTIVE_REQUESTS_TO_DEMOTE[item.level]
+  return demotionLimit !== undefined && item.idleTurns >= demotionLimit ? lowerLevel[item.level] : null
+}
+
 function getWaitForTurn(turn: number, inventory: Inventory) {
   if (turn >= customerOrders.length) return 0
   const { kind } = customerOrders[turn]
@@ -71,6 +76,12 @@ export function ShopGame() {
   const item = inventory[customer.kind]
   const isStored = storedKinds.includes(customer.kind)
   const boxKinds = Object.keys(inventory) as BoxKind[]
+  const requiredDemotions = mode === 'manual' && !isComplete
+    ? storedKinds.flatMap((kind) => {
+      const level = getRequiredDemotion(inventory[kind])
+      return level ? [{ kind, level }] : []
+    })
+    : []
   const targetWait = waitTime[item.level]
   const customerKey = `customer-${turn}`
 
@@ -85,6 +96,8 @@ export function ShopGame() {
   }, [])
 
   const moveTo = (kind: BoxKind, level: Level) => {
+    const requiredLevel = mode === 'manual' ? getRequiredDemotion(inventory[kind]) : null
+    if (inventory[kind].level === level || (requiredLevel && level !== requiredLevel)) return
     setInventory((previous) => ({ ...previous, [kind]: { ...previous[kind], level, idleTurns: 0 } }))
     if (kind === customer.kind && !isComplete) setSeconds(waitTime[level])
   }
@@ -107,30 +120,28 @@ export function ShopGame() {
   }, [mode, turn])
 
   const retrieveCurrentFile = useCallback(() => {
-    if (!isStored || isServing || isComplete) return
+    if (!isStored || isServing || isComplete || requiredDemotions.length > 0) return
     const kind = customer.kind
     const currentItem = inventory[kind]
     const wasFast = currentItem.level === 'rapide' && currentItem.count > 0
     const updatedInventory = { ...inventory }
     const turnDemotions: Demotion[] = []
 
-    if (mode === 'auto') {
-      storedKinds.forEach((storedKind) => {
-        if (storedKind === kind) return
-        const otherItem = updatedInventory[storedKind]
-        const idleTurns = otherItem.idleTurns + 1
-        const demotionLimit = INACTIVE_REQUESTS_TO_DEMOTE[otherItem.level]
-        if (demotionLimit !== undefined && idleTurns >= demotionLimit) {
-          const nextLevel = lowerLevel[otherItem.level]
-          const demotion = { kind: storedKind, from: otherItem.level, to: nextLevel, idleTurns }
-          updatedInventory[storedKind] = { ...otherItem, level: nextLevel, idleTurns: 0 }
-          turnDemotions.push(demotion)
-          console.info(`[Boutique S3] ${fileNames[storedKind]}: ${levelLabel[demotion.from]} -> ${levelLabel[demotion.to]} (inactivité : ${idleTurns})`)
-        } else {
-          updatedInventory[storedKind] = { ...otherItem, idleTurns }
-        }
-      })
-    }
+    storedKinds.forEach((storedKind) => {
+      if (storedKind === kind) return
+      const otherItem = updatedInventory[storedKind]
+      const idleTurns = otherItem.idleTurns + 1
+      const demotionLimit = INACTIVE_REQUESTS_TO_DEMOTE[otherItem.level]
+      if (mode === 'auto' && demotionLimit !== undefined && idleTurns >= demotionLimit) {
+        const nextLevel = lowerLevel[otherItem.level]
+        const demotion = { kind: storedKind, from: otherItem.level, to: nextLevel, idleTurns }
+        updatedInventory[storedKind] = { ...otherItem, level: nextLevel, idleTurns: 0 }
+        turnDemotions.push(demotion)
+        console.info(`[Boutique S3] ${fileNames[storedKind]}: ${levelLabel[demotion.from]} -> ${levelLabel[demotion.to]} (inactivité : ${idleTurns})`)
+      } else {
+        updatedInventory[storedKind] = { ...otherItem, idleTurns }
+      }
+    })
 
     updatedInventory[kind] = {
       ...currentItem,
@@ -158,7 +169,7 @@ export function ShopGame() {
       finishTurn(updatedInventory)
       if (wasFast) window.setTimeout(() => setFastServe(false), 1500)
     }, 850)
-  }, [customer.kind, finishTurn, inventory, isComplete, isServing, isStored, mode, storedKinds, turn])
+  }, [customer.kind, finishTurn, inventory, isComplete, isServing, isStored, mode, requiredDemotions.length, storedKinds, turn])
 
   useEffect(() => {
     if (mode !== 'auto' || awaitingNext || !autoAdvance || seconds > 0 || isServing || isComplete) return
@@ -173,7 +184,7 @@ export function ShopGame() {
   }
   const handleCustomerDragOver = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
-    if (mode === 'manual') setCustomerDropTarget(true)
+    if (mode === 'manual' && requiredDemotions.length === 0) setCustomerDropTarget(true)
   }
   const handleCustomerDragLeave = (event: DragEvent<HTMLDivElement>) => {
     if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
@@ -182,7 +193,7 @@ export function ShopGame() {
   const handleCustomerDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setCustomerDropTarget(false)
-    if (mode !== 'manual' || isServing || isComplete || awaitingNext || seconds > 0) return
+    if (mode !== 'manual' || isServing || isComplete || awaitingNext || seconds > 0 || requiredDemotions.length > 0) return
     const kind = boxKinds.find((candidate) => candidate === event.dataTransfer.getData('text/plain'))
     if (kind === customer.kind && storedKinds.includes(kind)) retrieveCurrentFile()
   }
@@ -275,7 +286,13 @@ export function ShopGame() {
     </LayoutGroup>
     </div>
     <aside className="shop-sidebar" aria-label="Commandes et repères du jeu">
-    {mode === 'manual' && selected && !isServing && !awaitingNext && <div className="manual-move" aria-live="polite"><span>BOÎTE SÉLECTIONNÉE : {fileNames[selected]}</span><div>{(['archive', 'rare', 'rapide'] as const).map((level) => <button key={level} onClick={() => { moveTo(selected, level); setSelected(null) }}>{levelLabel[level]}</button>)}</div></div>}
+    {mode === 'manual' && selected && !isServing && !awaitingNext && <div className="manual-move" aria-live="polite"><span>BOÎTE SÉLECTIONNÉE : {fileNames[selected]}</span><div>{(['archive', 'rare', 'rapide'] as const).map((level) => {
+      const requiredLevel = getRequiredDemotion(inventory[selected])
+      return <button key={level} disabled={inventory[selected].level === level || (requiredLevel !== null && level !== requiredLevel)} onClick={() => { moveTo(selected, level); setSelected(null) }}>{levelLabel[level]}</button>
+    })}</div></div>}
+    {requiredDemotions.length > 0 && <div className="manual-move" role="status" aria-live="polite">
+      <span>ACCÈS PEU FRÉQUENTS : déplace {requiredDemotions.map(({ kind, level }) => `${fileNames[kind]} → ${levelLabel[level]}`).join(' · ')} avant de servir le prochain client.</span>
+    </div>}
     <div className="shop-status">
       <div className="waiting-copy"><span>ATTENTE</span><b>{String(seconds).padStart(2, '0')} s</b><div className="waiting-track"><span style={{ width: `${Math.min(100, (seconds / targetWait) * 100)}%` }} /></div></div>
       <span className="turn-count">{stepLabel}</span>
@@ -289,7 +306,7 @@ export function ShopGame() {
       }}>{isComplete ? 'REJOUER ↻' : isServing ? 'ENVOI...' : seconds > 0 ? 'ATTENTE...' : 'SERVIR →'}</PixelButton>}
       {mode === 'manual' && isComplete && <PixelButton onClick={resetGame}>REJOUER ↻</PixelButton>}
     </div>
-    <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'En mode manuel, déplace les objets entre les étagères pour choisir leur classe. Les récupérer ne les fait pas remonter.'}</small></div>
+    <div className="shop-result" aria-live="polite"><span>ATTENTE CUMULÉE</span><strong>{totalWait} s</strong><small>{mode === 'auto' ? 'Après cinq demandes sans accès, un objet descend de STANDARD à RARE. En RARE, deux demandes sans accès supplémentaires le font passer en GLACIER. Il ne remonte pas lorsqu’il est consulté.' : 'Après cinq clients sans accès, déplace l’objet de STANDARD vers RARE. Après deux autres clients sans accès, déplace-le vers GLACIER. Le déclassement est obligatoire avant de servir le client suivant.'}</small></div>
     <ul className="game-legend" role="list">
       <li>Rapide <span>Standard</span></li>
       <li>Rare <span>Standard-IA + One Zone-IA</span></li>
@@ -297,6 +314,6 @@ export function ShopGame() {
     </ul>
     </aside>
     </div>
-    <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : awaitingNext ? `Client ${turn + 1} servi. Active le bouton Suivant pour continuer.` : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à glisser vers le client après le compte à rebours' : 'récupération automatique'}.`}</div>
+    <div className="shelf-accessible" aria-live="polite">{isComplete ? 'Simulation terminée.' : awaitingNext ? `Client ${turn + 1} servi. Active le bouton Suivant pour continuer.` : requiredDemotions.length > 0 ? `Déclassement obligatoire : ${requiredDemotions.map(({ kind, level }) => `${fileNames[kind]} vers ${levelLabel[level]}`).join(', ')} avant de servir le client.` : `Client ${turn + 1} : ${fileNames[customer.kind]} · objet déjà présent dans S3, classe ${levelLabel[item.level]} · ${mode === 'manual' ? 'à glisser vers le client après le compte à rebours' : 'récupération automatique'}.`}</div>
   </div>
 }
